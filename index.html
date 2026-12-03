@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>HEXA 強化核心計算器</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap">
+<style>
+:root{--bg:#10131b;--card:#181c27;--line:#2a3042;--tx:#e6e9f2;--mut:#98a0b5;--ac:#6cc3d5;--loss:#f0a64f;--ok:#7bd88f;--hi:#232a3b;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:dark}
+:root[data-theme="light"]{--bg:#f3f5f9;--card:#fff;--line:#d8dce6;--tx:#1b2030;--mut:#5f6780;--ac:#117a8f;--loss:#b86a10;--ok:#1d8a3a;--hi:#e8f2f5;color-scheme:light}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.6 "Noto Sans TC",system-ui,-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif}
+main{max-width:900px;margin:0 auto;padding:20px 16px 48px}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px}
+h1{font-size:22px;margin:0;font-weight:700}
+h2{font-size:16px;margin:0 0 10px;font-weight:700}
+.sub{color:var(--mut);font-size:13px;margin:2px 0 0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:14px}
+.row{display:flex;flex-wrap:wrap;gap:12px}
+label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mut)}
+input,select,textarea,button{font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:7px 10px}
+input[type=number]{width:96px}
+input[type=checkbox]{width:18px;height:18px;padding:0;accent-color:var(--ac)}
+button{cursor:pointer;background:var(--card)}
+button:hover{border-color:var(--ac)}
+button.pri{background:var(--ac);color:#06141a;border-color:var(--ac);font-weight:700}
+:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+.core{border:1px solid var(--line);border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;gap:8px;min-width:150px}
+.core.off{opacity:.45}
+label.chk{flex-direction:row;align-items:center;gap:8px;color:var(--tx);font-size:15px;font-weight:700}
+.nmi{display:none;width:130px}
+#inputs.named .nmi{display:block}
+.steps{display:grid;gap:10px}
+.step{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:8px}
+.step b{min-width:130px}
+.res{font-size:13px;color:var(--mut)}
+.res em{font-style:normal;color:var(--loss);font-weight:700}
+.res strong{color:var(--ok)}
+.sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin:12px 0}
+.sum div{background:var(--hi);border-radius:8px;padding:10px 12px}
+.sum span{display:block;font-size:12px;color:var(--mut)}
+.sum p{margin:0;font-size:22px;font-weight:700}
+.sum .l p{color:var(--loss)}
+.sum .g p{color:var(--ok)}
+.wrap{overflow-x:auto;max-height:420px;overflow-y:auto}
+table{border-collapse:collapse;width:100%;min-width:560px;font-variant-numeric:tabular-nums}
+th,td{padding:6px 10px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th{position:sticky;top:0;background:var(--card);color:var(--mut);font-weight:500;font-size:13px}
+th:first-child,td:first-child{text-align:left}
+tr.best td{background:var(--hi)}
+td.loss{color:var(--loss)}
+td.gain{color:var(--ok)}
+textarea{width:100%;min-height:260px;resize:vertical;font-family:ui-monospace,Consolas,monospace;font-size:13px}
+.note{font-size:12.5px;color:var(--mut);margin:8px 0 0}
+details summary{cursor:pointer;color:var(--mut);font-size:13px}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ac);color:#06141a;padding:8px 16px;border-radius:20px;font-weight:700;opacity:0;pointer-events:none;transition:opacity .2s}
+.toast.on{opacity:1}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div><h1>HEXA 強化核心計算器</h1><p class="sub">4 個強化核心共用五等強化券：額度為 0→5 級碎片量，不夠下一級就停止升級</p></div>
+  <button id="theme" type="button" aria-label="切換深色或淺色模式">淺色模式</button>
+</header>
+
+<section class="card">
+  <h2>要升級的核心與目前等級</h2>
+  <label style="margin-bottom:12px;max-width:280px">角色職業（只顯示在輸出圖片，可不填）<input id="job" type="text" maxlength="16" placeholder="例如：主教" style="width:100%"></label>
+  <label class="chk" style="margin-bottom:10px"><input type="checkbox" id="usen">自訂核心名稱（勾選後可輸入核心 1–4 的名稱）</label>
+  <div class="row" id="inputs"></div>
+  <div class="row" style="margin-top:12px">
+    <label>剩餘五等強化券（張）<input id="vc" type="number" min="0" max="20" inputmode="numeric"></label>
+    <label>現有碎片<input id="hs" type="number" min="0" inputmode="numeric" style="width:120px"></label>
+    <label>現有靈魂<input id="he" type="number" min="0" inputmode="numeric" style="width:120px"></label>
+  </div>
+  <p class="note" id="allocmsg"></p>
+  <details style="margin-top:10px"><summary>進階：券額度</summary>
+    <label style="margin-top:8px">五等券碎片額度<input id="bud" type="number" min="1" inputmode="numeric"></label>
+    <p class="note">預設 189 = 強化核心 0→5 級碎片合計（75+23+27+30+34）。</p>
+  </details>
+  <p class="note">只有打勾的核心會被計算。每個核心可以分別設定要分配幾張五等券，總數不能超過剩餘張數；都沒填的話，按「自動排列等級」會連張數一起自動分配。輸入內容會自動儲存在這個瀏覽器。</p>
+</section>
+
+<section class="card">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px">
+    <h2 style="margin:0">每張券的使用方式</h2>
+    <div class="row" style="align-items:center">
+      <select id="obj" aria-label="自動排列的目標">
+        <option value="s">目標：最少虧損碎片</option>
+        <option value="e">目標：抵用最多靈魂</option>
+      </select>
+      <button id="auto" class="pri" type="button">自動排列等級</button>
+    </div>
+  </div>
+  <div id="steps" class="steps"></div>
+  <div id="sum" class="sum"></div>
+  <div class="wrap"><table>
+    <thead><tr><th>核心</th><th>目前</th><th>用券後</th><th>券抵用碎片（比例）</th><th>券抵用靈魂（比例）</th><th>虧損碎片（比例）</th><th>虧損靈魂（比例）</th><th>需手動碎片</th><th>需手動靈魂</th></tr></thead>
+    <tbody id="ct"></tbody>
+  </table></div>
+  <p class="note">券升級的等級，碎片和靈魂都由券抵用。虧損括弧內是占基準的比例：碎片以券額度為基準，靈魂以券 0→5 級的靈魂量（9）為基準；靈魂為負數代表比基準多得。同一個核心的券依序使用，等級不能低於上一張券用完後的等級；選項旁的數字是用券前要先手動補的碎片和靈魂。需手動欄位是補到 30 級的總量。</p>
+</section>
+
+<section class="card">
+  <h2>單張券在各等級使用的結果</h2>
+  <div class="wrap"><table>
+    <thead><tr><th>使用等級</th><th>升至</th><th>抵用碎片（比例）</th><th>抵用靈魂（比例）</th><th>虧損碎片（比例）</th><th>虧損靈魂（比例）</th></tr></thead>
+    <tbody id="tb"></tbody>
+  </table></div>
+  <p class="note">底色是目前「目標」下最好的等級。虧損靈魂為負數代表多得。例如 Lv.0 使用抵用 9 靈魂，先手動升到 Lv.3 再使用則抵用 10，多一顆。</p>
+</section>
+
+<section class="card">
+  <h2>輸出結果：每張券的使用方式</h2>
+  <canvas id="cv" style="width:100%;max-width:760px;display:block;border-radius:8px;border:1px solid var(--line)"></canvas>
+  <div class="row" style="margin-top:10px"><button id="save" class="pri" type="button">儲存圖片</button><button id="cimg" type="button">複製圖片</button></div>
+  <p class="note" id="savemsg"></p>
+</section>
+</main>
+<div id="toast" class="toast" role="status">已複製</div>
+
+<script>
+const S=[75,23,27,30,34,38,42,45,49,150,60,68,75,83,90,98,105,113,120,263,128,135,143,150,158,165,173,180,188,375];
+const E=[4,1,1,1,2,2,2,3,3,8,3,3,3,3,3,3,3,3,4,12,4,4,4,4,4,5,5,5,6,15];
+const pre=[0],preE=[0];
+S.forEach((v,i)=>{pre.push(pre[i]+v);preE.push(preE[i]+E[i]);});
+const DEF=pre[5],KEY="hexa-core-calc-v3",N=4;
+const $=id=>document.getElementById(id);
+const st={levels:[0,0,0,0],on:[true,true,true,true],vouchers:4,budget:DEF,obj:"s",haveS:0,haveE:0,job:"",useNames:false,names:["","","",""],alloc:[0,0,0,0],plan:[],theme:"dark"};
+try{const d=JSON.parse(localStorage.getItem(KEY)||"null");if(d)Object.assign(st,d);}catch(e){}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(st));}catch(e){}}
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,Math.round(+v)||0));
+const esc=t=>String(t).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const nm=c=>{const v=st.useNames?(st.names[c]||"").trim():"";return v||"核心 "+(c+1);};
+function updateNames(){document.querySelectorAll(".core").forEach(b=>{b.querySelector(".cn").textContent=nm(+b.dataset.i);});$("inputs").classList.toggle("named",st.useNames);}
+const gapT=(n,h)=>{const d=n-h;return d>0?"還缺 "+d:"足夠（剩 "+(-d)+"）";};
+const gap=(n,h)=>{const d=n-h;return '<span style="color:var(--'+(d>0?'loss':'ok')+')">'+gapT(n,h)+'</span>';};
+const enabled=()=>[0,1,2,3].filter(c=>st.on[c]);
+
+function baseE(B){let n=0,s=0;while(n<30&&s+S[n]<=B){s+=S[n];n++;}return preE[n];}
+function use(L,B){let n=L,s=0;while(n<30&&s+S[n]<=B){s+=S[n];n++;}return{from:L,to:n,spent:s,elda:preE[n]-preE[L],loss:B-s,eloss:baseE(B)-(preE[n]-preE[L])};}
+const fl=(v,b)=>b?v+"（"+(Math.round(v/b*1000)/10)+"%）":""+v;
+const wt=u=>st.obj==="e"?u.elda*1e5+u.spent:u.spent*1e5+u.elda;
+
+function best(c,k,B){
+  const memo={};
+  function f(k,l){
+    if(k===0||l>=30)return[0,[]];
+    const key=k+"_"+l;if(memo[key])return memo[key];
+    let r=f(k-1,l);
+    for(let L=l;L<30;L++){
+      const u=use(L,B);if(u.to===L)continue;
+      const x=f(k-1,u.to),t=wt(u)+x[0];
+      if(t>r[0])r=[t,[L].concat(x[1])];
+    }
+    return memo[key]=r;
+  }
+  return f(k,c);
+}
+
+function syncAlloc(){let left=st.vouchers;for(let c=0;c<N;c++){if(!st.on[c])continue;st.alloc[c]=Math.min(clamp(st.alloc[c],0,20),left);left-=st.alloc[c];}}
+function syncPlan(){
+  syncAlloc();
+  const old=Array.isArray(st.plan)?st.plan:[],np=[];
+  for(let c=0;c<N;c++){
+    if(!st.on[c])continue;
+    const mine=old.filter(p=>p&&p.c===c);
+    for(let j=0;j<st.alloc[c];j++)np.push({c,L:mine[j]?mine[j].L:""});
+  }
+  st.plan=np;
+}
+function evalPlan(){
+  syncPlan();
+  const lv=st.levels.slice(),per=[],cnt=[0,0,0,0];
+  for(let c=0;c<N;c++)per.push({on:st.on[c],spent:0,eld:0,loss:0,eloss:0,uses:0});
+  const steps=[];
+  st.plan.forEach((p,k)=>{
+    const c=p.c,lvl=lv[c],j=++cnt[c];
+    if(p.L===""||lvl>=30){p.L="";steps.push({k,c,j,lvl,none:true});return;}
+    const L=clamp(Math.max(+p.L,lvl),0,29);
+    p.L=L;
+    const u=use(L,st.budget);
+    steps.push({k,c,j,lvl,pre:pre[L]-pre[lvl],preE:preE[L]-preE[lvl],...u});
+    per[c].spent+=u.spent;per[c].eld+=u.elda;per[c].loss+=u.loss;per[c].eloss+=u.eloss;per[c].uses++;lv[c]=u.to;
+  });
+  per.forEach((x,c)=>{
+    x.from=st.levels[c];x.to=lv[c];
+    x.manual=pre[30]-pre[x.from]-x.spent;
+    x.manualE=preE[30]-preE[x.from]-x.eld;
+  });
+  const sum=k=>per.reduce((a,x)=>a+(x.on?x[k]:0),0);
+  return{steps,per,loss:sum("loss"),eloss:sum("eloss"),uses:sum("uses"),spent:sum("spent"),eld:sum("eld"),manual:sum("manual"),manualE:sum("manualE")};
+}
+
+function renderPlan(){
+  const r=evalPlan(),box=$("steps"),en=enabled();
+  box.innerHTML="";
+  const total=en.reduce((x,c)=>x+st.alloc[c],0);
+  $("allocmsg").textContent=total===0?"尚未分配張數，按「自動排列等級」會自動分配。":"已分配 "+total+" / "+st.vouchers+" 張"+(total<st.vouchers?"（還有 "+(st.vouchers-total)+" 張沒分配，不會計入）":"");
+  document.querySelectorAll(".ali").forEach(a=>{const i=+a.dataset.i;a.disabled=!st.on[i];if(document.activeElement!==a)a.value=st.alloc[i];});
+  if(!en.length)box.innerHTML='<p class="res">請先勾選要升級的核心。</p>';
+  else if(!r.steps.length)box.innerHTML='<p class="res">尚未分配券數：按「自動排列等級」會自動分配，或在上方各核心自行填入張數。</p>';
+  else r.steps.forEach(s=>{
+    const d=document.createElement("div");d.className="step";
+    const b=document.createElement("b");b.textContent=nm(s.c)+" 第 "+s.j+" 張";
+    const sel=document.createElement("select");
+    sel.setAttribute("aria-label",nm(s.c)+" 第 "+s.j+" 張券的使用等級");
+    sel.innerHTML='<option value="">不使用</option>';
+    for(let L=s.lvl;L<30;L++){
+      const o=document.createElement("option");o.value=L;
+      o.textContent="Lv."+L+"（先手動 碎片 "+(pre[L]-pre[s.lvl])+"／靈魂 "+(preE[L]-preE[s.lvl])+"）";
+      if(!s.none&&s.from===L)o.selected=true;
+      sel.appendChild(o);
+    }
+    sel.onchange=()=>{st.plan[s.k]={c:s.c,L:sel.value===""?"":+sel.value};save();renderAll();};
+    const t=document.createElement("span");t.className="res";
+    t.innerHTML=s.none?"未使用":"升至 Lv."+s.to+"，抵用碎片 <strong>"+fl(s.spent,st.budget)+"</strong>、靈魂 <strong>"+fl(s.elda,baseE(st.budget))+"</strong>，虧損碎片 <em>"+fl(s.loss,st.budget)+"</em>、靈魂 <em>"+fl(s.eloss,baseE(st.budget))+"</em>（用券前先手動 碎片 "+s.pre+"／靈魂 "+s.preE+"）";
+    d.append(b,sel,t);box.appendChild(d);
+  });
+  $("sum").innerHTML=
+    '<div class="l"><span>總虧損碎片（比例）</span><p>'+fl(r.loss,r.uses*st.budget)+'</p></div><div class="l"><span>總虧損靈魂（比例）</span><p>'+fl(r.eloss,r.uses*baseE(st.budget))+'</p></div>'+
+    '<div><span>需手動碎片</span><p>'+r.manual+'</p></div>'+
+    '<div><span>需手動靈魂</span><p>'+r.manualE+'</p></div>'+
+    '<div class="g"><span>券抵用碎片（比例）</span><p>'+fl(r.spent,r.uses*st.budget)+'</p></div>'+
+    '<div class="g"><span>券抵用靈魂（比例）</span><p>'+fl(r.eld,r.uses*baseE(st.budget))+'</p></div>'+
+    '<div><span>碎片缺口（現有 '+st.haveS+'）</span><p>'+gap(r.manual,st.haveS)+'</p></div>'+
+    '<div><span>靈魂缺口（現有 '+st.haveE+'）</span><p>'+gap(r.manualE,st.haveE)+'</p></div>';
+  $("ct").innerHTML=r.per.map((x,c)=>x.on?
+    '<tr><td>'+esc(nm(c))+'</td><td>Lv.'+x.from+'</td><td>Lv.'+x.to+'</td><td class="gain">'+fl(x.spent,x.uses*st.budget)+'</td><td class="gain">'+fl(x.eld,x.uses*baseE(st.budget))+'</td><td class="loss">'+fl(x.loss,x.uses*st.budget)+'</td><td class="loss">'+fl(x.eloss,x.uses*baseE(st.budget))+'</td><td>'+x.manual+'</td><td>'+x.manualE+'</td></tr>':
+    '<tr><td>'+esc(nm(c))+'</td><td colspan="8" style="text-align:left;color:var(--mut)">不升級</td></tr>').join("");
+  save();
+  return r;
+}
+
+function singleRows(){
+  const en=enabled(),start=en.length?Math.min(...en.map(c=>st.levels[c])):0,rows=[];
+  for(let L=start;L<30;L++){const u=use(L,st.budget);rows.push({...u,left:pre[30]-pre[u.to],leftE:preE[30]-preE[u.to]});}
+  const ok=rows.filter(r=>r.to>r.from);
+  return{rows,top:ok.length?Math.max(...ok.map(wt)):null};
+}
+function renderTable(){
+  const{rows,top}=singleRows();
+  $("tb").innerHTML=rows.length?rows.map(r=>
+    '<tr'+(r.to>r.from&&wt(r)===top?' class="best"':'')+'><td>Lv.'+r.from+'</td><td>Lv.'+r.to+'</td><td class="gain">'+fl(r.spent,st.budget)+'</td><td class="gain">'+fl(r.elda,baseE(st.budget))+'</td><td class="loss">'+fl(r.loss,st.budget)+'</td><td class="loss">'+fl(r.eloss,baseE(st.budget))+'</td></tr>'
+  ).join(""):'<tr><td colspan="6">沒有需要強化的核心。</td></tr>';
+}
+
+function renderOut(r){
+  lastR=r;
+  const cv=$("cv"),W=760,P=28,k=2,B=st.budget,BE=baseE(B);
+  const FF='"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif';
+  const C={bg:"#10131b",card:"#181c27",line:"#2a3042",tx:"#e6e9f2",mut:"#98a0b5",ac:"#6cc3d5",loss:"#f0a64f",ok:"#7bd88f"};
+  const steps=r.steps,jb=(st.job||"").trim(),en=enabled(),bh=en.length?52+28*en.length:0;
+  let H=P+78+(jb?26:0)+(bh?bh+12:0)+214+P;
+  steps.forEach(s=>H+=(s.none?58:128)+12);
+  if(!steps.length)H+=50;
+  cv.width=W*k;cv.height=H*k;
+  const g=cv.getContext("2d");g.scale(k,k);
+  const rr=(x,y,w,h,rad,fill,stroke)=>{g.beginPath();g.moveTo(x+rad,y);g.arcTo(x+w,y,x+w,y+h,rad);g.arcTo(x+w,y+h,x,y+h,rad);g.arcTo(x,y+h,x,y,rad);g.arcTo(x,y,x+w,y,rad);g.closePath();if(fill){g.fillStyle=fill;g.fill();}if(stroke){g.strokeStyle=stroke;g.lineWidth=1;g.stroke();}};
+  const T=(t,x,y,sz,col,w,al)=>{g.font=(w||400)+" "+sz+"px "+FF;g.fillStyle=col;g.textAlign=al||"left";g.textBaseline="alphabetic";g.fillText(t,x,y);};
+  g.fillStyle=C.bg;g.fillRect(0,0,W,H);
+  T("HEXA 強化核心　五等券使用方式",P,P+26,24,C.tx,700);
+  T("券額度 "+B+" 碎片　剩餘 "+st.vouchers+" 張（已分配 "+steps.length+" 張）　目標："+(st.obj==="e"?"抵用最多靈魂":"最少虧損碎片"),P,P+52,14,C.mut);
+  T(new Date().toLocaleDateString("zh-TW"),W-P,P+26,13,C.mut,400,"right");
+  if(jb)T("角色職業　"+jb,P,P+80,16,C.ac,700);
+  let y=P+78+(jb?26:0);
+  if(bh){
+    rr(P,y,W-2*P,bh,12,C.card,C.line);
+    T("核心現況（用券前）",P+16,y+32,17,C.tx,700);
+    en.forEach((c,i)=>{
+      const yy=y+62+i*28,lvc=st.levels[c];
+      T(nm(c),P+16,yy,15,C.tx,700);
+      T("Lv."+lvc,P+210,yy,15,C.ac,700);
+      T("分配 "+st.alloc[c]+" 張",P+280,yy,14,C.tx);
+      T("補到 30 級需　碎片 "+(pre[30]-pre[lvc])+"　靈魂 "+(preE[30]-preE[lvc]),P+360,yy,13,C.mut);
+    });
+    y+=bh+12;
+  }
+  if(!steps.length){T("尚未勾選核心或分配券數",P,y+24,15,C.mut);y+=50;}
+  steps.forEach(s=>{
+    const h=s.none?58:128;
+    rr(P,y,W-2*P,h,12,C.card,C.line);
+    rr(P+14,y+14,64,28,8,C.ac);
+    T("第 "+(s.k+1)+" 張",P+46,y+34,14,"#06141a",700,"center");
+    if(s.c>=0)T(nm(s.c),P+92,y+35,17,C.tx,700);
+    if(s.none){T("未使用",W-P-16,y+35,15,C.mut,400,"right");}
+    else{
+      T("Lv."+s.from+"  →  Lv."+s.to,W-P-16,y+36,20,C.ac,700,"right");
+      T("抵用",P+16,y+70,14,C.mut);
+      T("碎片 "+fl(s.spent,B)+"　靈魂 "+fl(s.elda,BE),P+64,y+70,15,C.ok,700);
+      T("虧損",P+16,y+95,14,C.mut);
+      T("碎片 "+fl(s.loss,B)+"　靈魂 "+fl(s.eloss,BE),P+64,y+95,15,C.loss,700);
+      T("用券前先手動　碎片 "+s.pre+"　靈魂 "+s.preE,P+16,y+117,13,C.mut);
+    }
+    y+=h+12;
+  });
+  rr(P,y,W-2*P,214,12,C.card,C.line);
+  T("總計",P+16,y+32,17,C.tx,700);
+  const short=r.manual>st.haveS||r.manualE>st.haveE;
+  const rows=[
+    ["總虧損","碎片 "+fl(r.loss,r.uses*B)+"　靈魂 "+fl(r.eloss,r.uses*BE),C.loss],
+    ["券抵用","碎片 "+fl(r.spent,r.uses*B)+"　靈魂 "+fl(r.eld,r.uses*BE),C.ok],
+    ["需手動","碎片 "+r.manual+"　靈魂 "+r.manualE,C.tx],
+    ["現有","碎片 "+st.haveS+"　靈魂 "+st.haveE,C.tx],
+    ["缺口","碎片 "+gapT(r.manual,st.haveS)+"　靈魂 "+gapT(r.manualE,st.haveE),short?C.loss:C.ok]
+  ];
+  rows.forEach((x,i)=>{
+    const yy=y+66+i*30;
+    T(x[0],P+16,yy,14,C.mut);
+    T(x[1],P+86,yy,15,x[2],700);
+  });
+}
+let lastR=null;
+
+function renderAll(){const r=renderPlan();renderTable();renderOut(r);}
+function applyTheme(){
+  document.documentElement.setAttribute("data-theme",st.theme);
+  $("theme").textContent=st.theme==="dark"?"淺色模式":"深色模式";
+}
+$("theme").onclick=()=>{st.theme=st.theme==="dark"?"light":"dark";applyTheme();save();};
+$("vc").oninput=e=>{st.vouchers=clamp(e.target.value,0,20);save();renderAll();};
+$("bud").oninput=e=>{st.budget=Math.max(1,clamp(e.target.value,1,9999));save();renderAll();};
+$("vc").onchange=()=>$("vc").value=st.vouchers;
+$("bud").onchange=()=>$("bud").value=st.budget;
+$("hs").oninput=e=>{st.haveS=clamp(e.target.value,0,1e9);save();renderAll();};
+$("he").oninput=e=>{st.haveE=clamp(e.target.value,0,1e6);save();renderAll();};
+$("hs").onchange=()=>$("hs").value=st.haveS;
+$("he").onchange=()=>$("he").value=st.haveE;
+$("obj").onchange=()=>{st.obj=$("obj").value;save();renderAll();};
+
+function planFor(c,t){const p=t?best(st.levels[c],t,st.budget)[1]:[];const a=[];for(let j=0;j<t;j++)a.push({c,L:p[j]==null?"":p[j]});return a;}
+function autoAlloc(){
+  const V=st.vouchers,B=st.budget,en=enabled();
+  const g=en.map(c=>{const a=[];for(let t=0;t<=V;t++)a.push(best(st.levels[c],t,B));return a;});
+  let dp=Array(V+1).fill(0);const choice=[];
+  en.forEach((c,i)=>{
+    const nd=[],ch=[];
+    for(let j=0;j<=V;j++){
+      let bv=-1,bt=0;
+      for(let t=0;t<=j;t++){const v=dp[j-t]+g[i][t][0];if(v>bv){bv=v;bt=t;}}
+      nd[j]=bv;ch[j]=bt;
+    }
+    dp=nd;choice.push(ch);
+  });
+  const al=[];let j=V;
+  for(let i=en.length-1;i>=0;i--){const t=choice[i][j];al[i]=t;j-=t;}
+  for(let c=0;c<N;c++)st.alloc[c]=0;
+  en.forEach((c,i)=>{st.alloc[c]=al[i];});
+}
+$("auto").onclick=()=>{
+  const en=enabled();
+  if(!en.length||!st.vouchers){renderAll();return;}
+  syncAlloc();
+  if(en.reduce((a,c)=>a+st.alloc[c],0)===0)autoAlloc();
+  const np=[];
+  for(let c=0;c<N;c++)if(st.on[c])np.push(...planFor(c,st.alloc[c]));
+  st.plan=np;save();renderAll();
+};
+const toast=m=>{const t=$("toast");t.textContent=m;t.classList.add("on");setTimeout(()=>t.classList.remove("on"),1400);};
+const png=()=>new Promise(res=>$("cv").toBlob(res,"image/png"));
+$("save").onclick=async()=>{
+  const msg=$("savemsg");msg.textContent="";
+  try{
+    const d=await claude.use("downloads");
+    if(!d){msg.textContent="這個環境無法直接儲存，請在圖片上長按或按右鍵另存。";return;}
+    await d.save({filename:"hexa-voucher-plan.png",data:await png()});
+  }catch(e){msg.textContent=e&&e.code==="declined"?"已取消儲存。":"儲存失敗，請在圖片上長按或按右鍵另存。";}
+};
+$("cimg").onclick=async()=>{
+  const msg=$("savemsg");msg.textContent="";
+  try{await navigator.clipboard.write([new ClipboardItem({"image/png":await png()})]);toast("已複製圖片");}
+  catch(e){msg.textContent="無法複製圖片，請改用「儲存圖片」。";}
+};
+
+if(!Array.isArray(st.levels)||st.levels.length!==N)st.levels=[0,0,0,0];
+if(!Array.isArray(st.on)||st.on.length!==N)st.on=[true,true,true,true];
+st.levels=st.levels.map(v=>clamp(v,0,30));st.on=st.on.map(Boolean);
+st.vouchers=clamp(st.vouchers,0,20);st.budget=Math.max(1,clamp(st.budget,1,9999));
+if(st.obj!=="e")st.obj="s";
+st.haveS=clamp(st.haveS,0,1e9);st.haveE=clamp(st.haveE,0,1e6);
+if(!Array.isArray(st.alloc)||st.alloc.length!==N)st.alloc=[0,0,0,0];st.alloc=st.alloc.map(v=>clamp(v,0,20));st.job=String(st.job||"").slice(0,16);
+st.useNames=!!st.useNames;if(!Array.isArray(st.names)||st.names.length!==N)st.names=["","","",""];st.names=st.names.map(v=>String(v||"").slice(0,12));
+if(!Array.isArray(st.plan))st.plan=[];
+$("inputs").innerHTML=st.levels.map((v,i)=>'<div class="core" data-i="'+i+'"><label class="chk"><input type="checkbox" class="onc" data-i="'+i+'" aria-label="升級核心 '+(i+1)+'"><span class="cn"></span></label><input class="nmi" data-i="'+i+'" type="text" maxlength="12" placeholder="核心名稱" aria-label="核心 '+(i+1)+' 名稱"><label>目前等級（0–30）<input class="lvi" data-i="'+i+'" type="number" min="0" max="30" inputmode="numeric"></label><label>分配五等券（張）<input class="ali" data-i="'+i+'" type="number" min="0" max="20" inputmode="numeric"></label></div>').join("");
+document.querySelectorAll(".lvi").forEach(inp=>{
+  const i=+inp.dataset.i;inp.value=st.levels[i];
+  inp.oninput=()=>{st.levels[i]=clamp(inp.value,0,30);save();renderAll();};
+  inp.onchange=()=>inp.value=st.levels[i];
+});
+document.querySelectorAll(".onc").forEach(cb=>{
+  const i=+cb.dataset.i,box=cb.closest(".core");
+  cb.checked=st.on[i];box.classList.toggle("off",!st.on[i]);
+  cb.onchange=()=>{st.on[i]=cb.checked;box.classList.toggle("off",!cb.checked);save();renderAll();};
+});
+$("vc").value=st.vouchers;$("bud").value=st.budget;$("obj").value=st.obj;$("hs").value=st.haveS;$("he").value=st.haveE;
+document.querySelectorAll(".ali").forEach(inp=>{
+  const i=+inp.dataset.i;inp.value=st.alloc[i];
+  inp.oninput=()=>{let o=0;for(let j=0;j<N;j++)if(j!==i&&st.on[j])o+=st.alloc[j];st.alloc[i]=clamp(inp.value,0,Math.max(0,st.vouchers-o));save();renderAll();};
+  inp.onchange=()=>inp.value=st.alloc[i];
+});
+document.querySelectorAll(".nmi").forEach(inp=>{const i=+inp.dataset.i;inp.value=st.names[i]||"";inp.oninput=()=>{st.names[i]=inp.value.slice(0,12);save();updateNames();renderAll();};});
+$("usen").checked=st.useNames;
+$("usen").onchange=()=>{st.useNames=$("usen").checked;save();updateNames();renderAll();};
+updateNames();
+$("job").value=st.job;
+$("job").oninput=()=>{st.job=$("job").value.slice(0,16);save();renderAll();};
+applyTheme();renderAll();
+try{Promise.all([document.fonts.load('400 16px "Noto Sans TC"'),document.fonts.load('700 16px "Noto Sans TC"')]).then(()=>{if(lastR)renderOut(lastR);}).catch(()=>{});}catch(e){}
+</script>
+</body>
+</html>
